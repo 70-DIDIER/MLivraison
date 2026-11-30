@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 
-const API_URL = 'https://apirestaurant.mrepublique.com/api';
+const API_URL = 'https://limegreen-wombat-728254.hostingersite.com/api';
 
 const api = axios.create({
   baseURL: API_URL,
