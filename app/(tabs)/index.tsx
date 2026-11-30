@@ -1,12 +1,11 @@
-import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Linking, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Collapsible from 'react-native-collapsible';
 import { getCommandes, prendreLivraison } from '../../services/api';
+import Header from '@/components/header-1';
 
 type Plat = {
   nom: string;
-  // Ajoutez d'autres propriétés si nécessaire
 };
 
 type Commande = {
@@ -28,13 +27,14 @@ type Commande = {
 
 const PRIMARY = '#72815A';
 const SECONDARY = '#000';
+const LIGHT_GREEN = '#f0f5ed';
+const BORDER_LIGHT = '#e8ede5';
 
 export default function CommandesScreen() {
   const [commandes, setCommandes] = useState<Commande[]>([]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const router = useRouter();
 
   const fetchCommandes = async () => {
     try {
@@ -58,351 +58,514 @@ export default function CommandesScreen() {
     setActiveIndex(activeIndex === index ? null : index);
   };
 
-
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#2e7d32" />
+        <ActivityIndicator size="large" color={PRIMARY} />
+        <Text style={styles.loadingText}>Chargement des commandes...</Text>
       </View>
     );
   }
 
   return (
-    <ScrollView style={styles.container}>
-      {/* Bouton Recharger */}
-      <View style={{ alignItems: 'flex-end', marginBottom: 10 }}>
-        <TouchableOpacity
-          style={styles.reloadButton}
-          onPress={fetchCommandes}
-          disabled={refreshing || loading}
-        >
-          <Text style={styles.reloadButtonText}>
-            {refreshing ? 'Rechargement...' : 'Recharger'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-      {commandes.map((commande, index) => {
-        const platPrincipal = commande.plats && commande.plats.length > 0 ? commande.plats[0] : null;
-        const isActive = activeIndex === index;
-        return (
-          <View key={commande.id}>
-            <View style={[
-              styles.card,
-              isActive && styles.cardActive
-            ]}>
-              <TouchableOpacity
-                onPress={() => toggleCollapse(index)}
-                style={[
-                  styles.header,
-                  isActive && styles.headerActive
-                ]}
-                activeOpacity={0.85}
-              >
-                <View style={styles.headerRow}>
-                  <Text
-                    style={styles.title}
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
-                  >
-                    🍽️ Livraison d&apos;un plat de {platPrincipal?.nom || 'Plat inconnu'}
-                  </Text>
-                  <Text style={[
-                    styles.arrow,
-                    isActive && styles.arrowOpen
-                  ]}>
-                    {isActive ? '▲' : '▼'}
-                  </Text>
-                </View>
-                <Text style={styles.subtitle}>
-                  {commande.user?.name || 'Client inconnu'} - {commande.adresse_livraison}
-                </Text>
-                <Text style={styles.subtitle}>
-                  {commande.distance ? `${commande.distance} km` : 'Distance inconnue'} | {new Date(commande.created_at).toLocaleTimeString()} | 
-                  <Text
-                    style={
-                      commande.statut === 'en_cours'
-                        ? styles.statutEncours
-                        : commande.statut === 'livré'
-                        ? styles.statutLivre
-                        : styles.statutDefault
-                    }
-                  >
-                    {commande.statut}
-                  </Text>
-                </Text>
-              </TouchableOpacity>
-              <Collapsible collapsed={!isActive}>
-                <View style={styles.details}>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.label}>Montant total :</Text>
-                    <Text style={styles.value}>{commande.montant_total} FCFA</Text>
-                  </View>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.label}>Frais livraison :</Text>
-                    <Text style={styles.value}>{commande.frais_livraison} FCFA</Text>
-                  </View>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.label}>Type livraison :</Text>
-                    <Text style={styles.value}>{commande.type_livraison}</Text>
-                  </View>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.label}>Paiement :</Text>
-                    <Text style={styles.value}>{commande.est_paye ? 'Oui' : 'Non'}</Text>
-                  </View>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.label}>Localisation :</Text>
-                    {commande.latitude && commande.longitude ? (
-                      <Text
-                        style={[styles.value, { color: PRIMARY, textDecorationLine: 'underline' }]}
-                        onPress={() =>
-                          Linking.openURL(
-                            `https://www.google.com/maps/dir/?api=1&destination=${commande.latitude},${commande.longitude}`
-                          )
-                        }
-                      >
-                        Ouvrir dans Google Maps
-                      </Text>
-                    ) : (
-                      <Text style={styles.value}>Non précisée</Text>
-                    )}
-                  </View>
-                  <View style={styles.detailRow}>
-                    <Text style={styles.label}>Téléphone :</Text>
-                    <Text style={styles.value}>{commande.user?.telephone || 'Aucun'}</Text>
-                  </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, width: '100%' }}>
-                    {/* Bouton Téléphone */}
-                    <TouchableOpacity
-                      style={styles.phoneButton}
-                      onPress={() => {
-                        if (commande.user?.telephone) {
-                          Linking.openURL(`tel:${commande.user.telephone}`);
-                        }
-                      }}
-                      disabled={!commande.user?.telephone}
-                    >
-                      <Text style={styles.phoneButtonText}>Téléphone</Text>
-                    </TouchableOpacity>
-                    {/* Bouton Prendre */}
-                    <TouchableOpacity
-                      style={styles.takeButton}
-                      onPress={async () => {
-                        try {
-                          await prendreLivraison(String(commande.id));
-                          setCommandes(prev => prev.filter(c => c.id !== commande.id));
-                          // router.push('/menu');
-                        } catch {
-                          alert("Erreur lors de la prise de la livraison");
-                        }
-                      }}
-                    >
-                      <Text style={styles.takeButtonText}>Prendre</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </Collapsible>
-            </View>
-            {/* Séparateur entre les commandes */}
-            {index < commandes.length - 1 && <View style={styles.separator} />}
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="light-content" translucent={false} backgroundColor={PRIMARY} />
+      <Header />
+      <ScrollView 
+        style={styles.container}
+        contentContainerStyle={styles.contentContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* En-tête avec compteur et bouton recharger */}
+        <View style={styles.topBar}>
+          <View>
+            <Text style={styles.topBarTitle}>Commandes disponibles</Text>
+            <Text style={styles.topBarSubtitle}>
+              {commandes.length} {commandes.length > 1 ? 'commandes' : 'commande'}
+            </Text>
           </View>
-        );
-      })}
-      {commandes.length === 0 && (
-        <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>Aucune commande à afficher.</Text>
+          <TouchableOpacity
+            style={styles.reloadButton}
+            onPress={fetchCommandes}
+            disabled={refreshing || loading}
+          >
+            <Text style={styles.reloadButtonText}>
+              {refreshing ? '⟳' : '↻'}
+            </Text>
+          </TouchableOpacity>
         </View>
-      )}
-    </ScrollView>
+
+        {/* Liste des commandes */}
+        {commandes.map((commande, index) => {
+          const platPrincipal = commande.plats && commande.plats.length > 0 ? commande.plats[0] : null;
+          const isActive = activeIndex === index;
+          
+          return (
+            <View key={commande.id} style={styles.cardWrapper}>
+              <View style={[styles.card, isActive && styles.cardActive]}>
+                <TouchableOpacity
+                  onPress={() => toggleCollapse(index)}
+                  style={styles.cardHeader}
+                  activeOpacity={0.7}
+                >
+                  {/* Titre avec icône */}
+                  <View style={styles.titleRow}>
+                    <View style={styles.iconContainer}>
+                      <Text style={styles.icon}>🍽️</Text>
+                    </View>
+                    <View style={styles.titleContent}>
+                      <Text style={styles.title} numberOfLines={2}>
+                        {platPrincipal?.nom || 'Plat inconnu'}
+                      </Text>
+                      <Text style={styles.clientName}>
+                        {commande.user?.name || 'Client inconnu'}
+                      </Text>
+                    </View>
+                    <View style={styles.arrowContainer}>
+                      <Text style={[styles.arrow, isActive && styles.arrowOpen]}>
+                        ›
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Infos principales */}
+                  <View style={styles.infoRow}>
+                    <View style={styles.infoBadge}>
+                      <Text style={styles.infoBadgeText}>
+                        📍 {commande.distance ? `${commande.distance} km` : 'N/A'}
+                      </Text>
+                    </View>
+                    <View style={styles.infoBadge}>
+                      <Text style={styles.infoBadgeText}>
+                        🕐 {new Date(commande.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                      </Text>
+                    </View>
+                    <View style={[
+                      styles.statutBadge,
+                      commande.statut === 'en_cours' && styles.statutEnCours,
+                      commande.statut === 'livré' && styles.statutLivre
+                    ]}>
+                      <Text style={styles.statutText}>
+                        {commande.statut === 'en_cours' ? '🚚 En cours' : 
+                         commande.statut === 'livré' ? '✓ Livré' : commande.statut}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Adresse */}
+                  <View style={styles.addressRow}>
+                    <Text style={styles.addressText} numberOfLines={1}>
+                      {commande.adresse_livraison || 'Adresse non précisée'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                {/* Détails dépliables */}
+                <Collapsible collapsed={!isActive}>
+                  <View style={styles.details}>
+                    {/* Montants */}
+                    <View style={styles.section}>
+                      <Text style={styles.sectionTitle}>💰 Détails financiers</Text>
+                      <View style={styles.detailRow}>
+                        <Text style={styles.label}>Montant total</Text>
+                        <Text style={styles.valueAmount}>{commande.montant_total} FCFA</Text>
+                      </View>
+                      <View style={styles.detailRow}>
+                        <Text style={styles.label}>Frais de livraison</Text>
+                        <Text style={styles.value}>{commande.frais_livraison} FCFA</Text>
+                      </View>
+                      <View style={styles.detailRow}>
+                        <Text style={styles.label}>Paiement</Text>
+                        <View style={[styles.paymentBadge, commande.est_paye && styles.paymentBadgePaid]}>
+                          <Text style={[styles.paymentBadgeText, commande.est_paye && styles.paymentBadgeTextPaid]}>
+                            {commande.est_paye ? '✓ Payé' : '⊗ Non payé'}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    {/* Livraison */}
+                    <View style={styles.section}>
+                      <Text style={styles.sectionTitle}>📦 Informations de livraison</Text>
+                      <View style={styles.detailRow}>
+                        <Text style={styles.label}>Type de livraison</Text>
+                        <Text style={styles.value}>{commande.type_livraison || 'Standard'}</Text>
+                      </View>
+                      <View style={styles.detailRow}>
+                        <Text style={styles.label}>Téléphone</Text>
+                        <Text style={styles.valueLink}>
+                          {commande.user?.telephone || 'Non renseigné'}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Actions */}
+                    <View style={styles.actionsContainer}>
+                      <TouchableOpacity
+                        style={[styles.actionButton, styles.phoneButton]}
+                        onPress={() => {
+                          if (commande.user?.telephone) {
+                            Linking.openURL(`tel:${commande.user.telephone}`);
+                          }
+                        }}
+                        disabled={!commande.user?.telephone}
+                      >
+                        <Text style={styles.actionButtonIcon}>📞</Text>
+                        <Text style={styles.actionButtonText}>Appeler</Text>
+                      </TouchableOpacity>
+
+                      {commande.latitude && commande.longitude && (
+                        <TouchableOpacity
+                          style={[styles.actionButton, styles.mapButton]}
+                          onPress={() =>
+                            Linking.openURL(
+                              `https://www.google.com/maps/dir/?api=1&destination=${commande.latitude},${commande.longitude}`
+                            )
+                          }
+                        >
+                          <Text style={styles.actionButtonIcon}>🗺️</Text>
+                          <Text style={styles.actionButtonText}>Itinéraire</Text>
+                        </TouchableOpacity>
+                      )}
+
+                      <TouchableOpacity
+                        style={[styles.actionButton, styles.takeButton]}
+                        onPress={async () => {
+                          try {
+                            await prendreLivraison(String(commande.id));
+                            setCommandes(prev => prev.filter(c => c.id !== commande.id));
+                          } catch {
+                            alert("Erreur lors de la prise de la livraison");
+                          }
+                        }}
+                      >
+                        <Text style={styles.actionButtonIcon}>✓</Text>
+                        <Text style={styles.takeButtonText}>Prendre</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </Collapsible>
+              </View>
+            </View>
+          );
+        })}
+
+        {/* État vide */}
+        {commandes.length === 0 && (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyIcon}>📦</Text>
+            <Text style={styles.emptyTitle}>Aucune commande disponible</Text>
+            <Text style={styles.emptyText}>
+              Les nouvelles commandes apparaîtront ici
+            </Text>
+          </View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#fafbfa',
+  },
   container: {
-    padding: 12,
-    // paddingTop: 50, // espace pour la barre de statut
-    backgroundColor: '#f4f7f6',
+    flex: 1,
+    backgroundColor: '#fafbfa',
+  },
+  contentContainer: {
+    padding: 16,
+    paddingTop: 60,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: '#fafbfa',
+  },
+  loadingText: {
+    marginTop: 12,
+    color: PRIMARY,
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+    paddingHorizontal: 4,
+  },
+  topBarTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: SECONDARY,
+    marginBottom: 2,
+  },
+  topBarSubtitle: {
+    fontSize: 14,
+    color: '#666',
+    fontWeight: '500',
+  },
+  reloadButton: {
+    backgroundColor: PRIMARY,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 2,
+    shadowColor: PRIMARY,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+  },
+  reloadButtonText: {
+    color: '#fff',
+    fontSize: 24,
+    fontWeight: 'bold',
+  },
+  cardWrapper: {
+    marginBottom: 16,
   },
   card: {
     backgroundColor: '#fff',
-    borderRadius: 16,
-    marginBottom: 0,
-    padding: 16,
-    elevation: 4,
-    shadowColor: PRIMARY,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.10,
-    shadowRadius: 10,
+    borderRadius: 20,
+    overflow: 'hidden',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
-    // transition: 'box-shadow 0.2s',
+    borderColor: BORDER_LIGHT,
   },
   cardActive: {
-    backgroundColor: '#e6f9f0',
-    shadowOpacity: 0.22,
     borderColor: PRIMARY,
-    elevation: 8,
+    elevation: 6,
+    shadowOpacity: 0.12,
   },
-  header: {
-    flexDirection: 'column',
-    justifyContent: 'space-between',
-    paddingBottom: 8,
-    borderRadius: 12,
-    paddingHorizontal: 2,
+  cardHeader: {
+    padding: 18,
     backgroundColor: '#fff',
   },
-  headerActive: {
-    backgroundColor: '#eaf3e2',
-    borderRadius: 12,
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  iconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: LIGHT_GREEN,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  icon: {
+    fontSize: 24,
+  },
+  titleContent: {
+    flex: 1,
+    marginRight: 8,
   },
   title: {
-    flex: 1,
-    flexShrink: 1,
-    fontWeight: 'bold',
     fontSize: 18,
-    color: PRIMARY,
-    marginBottom: 2,
-    letterSpacing: 0.2,
+    fontWeight: '700',
+    color: SECONDARY,
+    marginBottom: 4,
+    lineHeight: 22,
+  },
+  clientName: {
+    fontSize: 14,
+    color: '#666',
+    fontWeight: '500',
+  },
+  arrowContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: LIGHT_GREEN,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   arrow: {
-    fontSize: 20,
-    color: SECONDARY,
-    marginLeft: 8,
-    flexShrink: 0,
-    transform: [{ rotate: '0deg' }],
-    // hy
+    fontSize: 24,
+    color: PRIMARY,
+    fontWeight: 'bold',
+    transform: [{ rotate: '90deg' }],
   },
   arrowOpen: {
-    color: PRIMARY,
-    transform: [{ rotate: '180deg' }],
+    transform: [{ rotate: '270deg' }],
   },
-  subtitle: {
-    color: SECONDARY,
+  infoRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 10,
+  },
+  infoBadge: {
+    backgroundColor: LIGHT_GREEN,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  infoBadgeText: {
     fontSize: 13,
-    marginBottom: 2,
-    marginTop: 2,
+    color: PRIMARY,
+    fontWeight: '600',
+  },
+  statutBadge: {
+    backgroundColor: '#f5f5f5',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  statutEnCours: {
+    backgroundColor: '#e8f5e9',
+  },
+  statutLivre: {
+    backgroundColor: '#ffebee',
+  },
+  statutText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#666',
+  },
+  addressRow: {
+    backgroundColor: LIGHT_GREEN,
+    padding: 12,
+    borderRadius: 12,
+  },
+  addressText: {
+    fontSize: 14,
+    color: PRIMARY,
+    fontWeight: '500',
   },
   details: {
-    marginTop: 14,
-    paddingLeft: 5,
+    backgroundColor: '#fafbfa',
+    padding: 18,
     borderTopWidth: 1,
-    borderTopColor: PRIMARY,
-    paddingTop: 12,
-    backgroundColor: '#f8fcfa',
-    borderRadius: 8,
+    borderTopColor: BORDER_LIGHT,
+  },
+  section: {
+    marginBottom: 20,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: SECONDARY,
+    marginBottom: 12,
   },
   detailRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    alignItems: 'center',
+    marginBottom: 10,
+    paddingVertical: 4,
   },
   label: {
-    fontWeight: '600',
-    color: SECONDARY,
-  },
-  value: {
-    color: PRIMARY,
+    fontSize: 14,
+    color: '#666',
     fontWeight: '500',
   },
-  separator: {
-    height: 18,
-    backgroundColor: 'transparent',
+  value: {
+    fontSize: 14,
+    color: SECONDARY,
+    fontWeight: '600',
   },
-  emptyContainer: {
-    alignItems: 'center',
-    marginTop: 32,
-  },
-  emptyText: {
-    color: '#888',
+  valueAmount: {
     fontSize: 16,
+    color: PRIMARY,
+    fontWeight: '700',
   },
-  headerRow: {
+  valueLink: {
+    fontSize: 14,
+    color: PRIMARY,
+    fontWeight: '600',
+  },
+  paymentBadge: {
+    backgroundColor: '#ffebee',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  paymentBadgePaid: {
+    backgroundColor: '#e8f5e9',
+  },
+  paymentBadgeText: {
+    fontSize: 13,
+    color: '#c62828',
+    fontWeight: '600',
+  },
+  paymentBadgeTextPaid: {
+    color: '#2e7d32',
+  },
+  actionsContainer: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 8,
+  },
+  actionButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-    marginBottom: 2,
-  },
-  boutonPrendreLivraison: {
-    marginTop: 12,
-    backgroundColor: PRIMARY,
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    alignItems: 'center',
     justifyContent: 'center',
-  },
-  boutonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
-  takeButton: {
-    backgroundColor: '#72815A',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 8,
-    marginTop: 8,
-    elevation: 3,
+    paddingVertical: 14,
+    borderRadius: 14,
+    elevation: 2,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.1,
     shadowRadius: 4,
+  },
+  phoneButton: {
+    backgroundColor: '#fff',
+    borderWidth: 2,
+    borderColor: PRIMARY,
+  },
+  mapButton: {
+    backgroundColor: '#fff',
+    borderWidth: 2,
+    borderColor: PRIMARY,
+  },
+  takeButton: {
+    backgroundColor: PRIMARY,
+  },
+  actionButtonIcon: {
+    fontSize: 18,
+    marginRight: 6,
+  },
+  actionButtonText: {
+    color: PRIMARY,
+    fontWeight: '700',
+    fontSize: 15,
   },
   takeButtonText: {
     color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
-  reloadButton: {
-    backgroundColor: '#72815A',
-    paddingVertical: 8,
-    paddingHorizontal: 18,
-    borderRadius: 8,
-    marginBottom: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    opacity: 1,
-  },
-  reloadButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
+    fontWeight: '700',
     fontSize: 15,
   },
-  phoneButton: {
-    backgroundColor: '#72815A',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 8,
+  emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    opacity: 1,
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
+    paddingVertical: 80,
   },
-  phoneButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 15,
+  emptyIcon: {
+    fontSize: 64,
+    marginBottom: 16,
   },
-  statutEncours: {
-    color: 'green',
+  emptyTitle: {
+    fontSize: 20,
     fontWeight: 'bold',
+    color: SECONDARY,
+    marginBottom: 8,
   },
-  statutLivre: {
-    color: 'red',
-    fontWeight: 'bold',
-  },
-  statutDefault: {
-    color: '#888',
-    fontWeight: 'bold',
+  emptyText: {
+    fontSize: 14,
+    color: '#999',
+    textAlign: 'center',
   },
 });

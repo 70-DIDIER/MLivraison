@@ -2,9 +2,10 @@ import { AuthContext } from '@/context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useContext, useState } from 'react';
-import { Alert, Image, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../../constants/Colors';
+import Header from '@/components/header-1';
 
 export default function Profile() {
   const { user, logout } = useContext(AuthContext);
@@ -34,6 +35,8 @@ export default function Profile() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
+      <StatusBar barStyle="light-content" translucent={false} backgroundColor="#72815A" />
+      <Header />
     <View style={styles.container}>
       {/* <Header  /> */}
       <View style={styles.content}>
